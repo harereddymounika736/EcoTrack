@@ -1,0 +1,28 @@
+services:
+  - type: web
+    name: ecotrack-backend
+    runtime: python
+    plan: free
+    rootDir: EcoTrack/backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn app:app --bind 0.0.0.0:$PORT --workers 2 --timeout 60
+    healthCheckPath: /api/health
+    envVars:
+      - key: FLASK_ENV
+        value: production
+      - key: FLASK_DEBUG
+        value: "false"
+      - key: JWT_EXPIRES_HOURS
+        value: "72"
+      - key: GROQ_MODEL
+        value: openai/gpt-oss-120b
+      - key: FIREBASE_CREDENTIALS_PATH
+        value: /etc/secrets/firebase-service-account.json
+      - key: JWT_SECRET_KEY
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
+      - key: CARBON_INTERFACE_API_KEY
+        sync: false

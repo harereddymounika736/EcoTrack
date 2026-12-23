@@ -52,7 +52,7 @@ async function request(path, options = {}) {
     });
   } catch {
     throw new Error(
-      'Unable to reach the EcoTrack server. Make sure the Flask backend is running on port 5000.'
+      'Unable to reach the EcoTrack server. Please check that the backend API is online and try again.'
     );
   }
 

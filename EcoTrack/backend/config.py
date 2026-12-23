@@ -28,9 +28,9 @@ class Config:
     )
     JWT_EXPIRES_HOURS = int(os.getenv("JWT_EXPIRES_HOURS", "72"))
 
-    # CORS
+    # CORS (strip optional trailing slashes so exact-origin matching succeeds)
     CORS_ORIGINS = [
-        origin.strip()
+        origin.strip().rstrip("/")
         for origin in os.getenv(
             "CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173"
         ).split(",")
