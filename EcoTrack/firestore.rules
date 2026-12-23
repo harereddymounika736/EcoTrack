@@ -1,0 +1,38 @@
+rules_version = '2';
+
+// EcoTrack Firestore Security Rules
+// Deploy with: firebase deploy --only firestore:rules
+// Or paste into Firebase Console -> Firestore Database -> Rules -> Publish
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Deny all public and cross-collection access by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Authenticated users can ONLY read their own user subtree.
+    // Client-side writes are denied so all activity validation, carbon
+    // emission calculations, budget updates, and achievement records are
+    // written exclusively by the trusted Flask backend (Firebase Admin SDK).
+    match /users/{userId} {
+      allow read: if request.auth != null && request.auth.uid == userId;
+      allow write: if false;
+
+      match /{subcollection}/{docId} {
+        allow read: if request.auth != null
+          && request.auth.uid == userId
+          && subcollection in [
+            'transportation',
+            'food',
+            'electricity',
+            'budget',
+            'summaries',
+            'achievements',
+            'recommendations'
+          ];
+        allow write: if false;
+      }
+    }
+  }
+}

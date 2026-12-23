@@ -1,0 +1,40 @@
+# Environment files & secrets (keep *.example templates only)
+.env
+.env.local
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+
+# Firebase service account credentials & private keys
+secrets/
+**/secrets/
+serviceAccountKey.json
+*service-account*.json
+*firebase-adminsdk*.json
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Python environments & caches
+venv/
+.venv/
+myenv/
+env/
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Local fallback database & logs
+backend/data/
+*.log
+
+# Frontend dependencies & build output
+node_modules/
+dist/
+
+# OS metadata
+.DS_Store
+Thumbs.db
