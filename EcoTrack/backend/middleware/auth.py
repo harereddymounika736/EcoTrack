@@ -138,6 +138,19 @@ def require_auth(fn):
         except jwt.ExpiredSignatureError:
             return jsonify({"error": "Your session has expired. Please log in again."}), 401
         except jwt.InvalidTokenError:
+            # Diagnose Firebase RS256 ID token sent to a server without Admin SDK (still rejects 401)
+            try:
+                header = jwt.get_unverified_header(token)
+            except jwt.InvalidTokenError:
+                header = {}
+            if header.get("alg") == "RS256":
+                return jsonify({
+                    "error": (
+                        "Server authentication mismatch: received a Firebase ID token, "
+                        "but Firebase Admin SDK is not active on this backend. "
+                        "Configure FIREBASE_CREDENTIALS_PATH or FIREBASE_SERVICE_ACCOUNT_JSON on the server."
+                    )
+                }), 401
             return jsonify({"error": "Invalid authentication token."}), 401
 
         user_id = payload.get("sub")

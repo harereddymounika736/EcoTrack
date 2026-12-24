@@ -43,20 +43,28 @@ function formatFirebaseError(err) {
 const MISSING_FRONTEND_FIREBASE_MSG =
   'Firebase Authentication is enabled on the backend, but frontend/.env is missing your Firebase Web App config (VITE_FIREBASE_API_KEY, VITE_FIREBASE_PROJECT_ID, etc.). Add those values to EcoTrack/frontend/.env and restart Vite.';
 
+const MISSING_BACKEND_FIREBASE_MSG =
+  'Firebase Authentication is enabled in the frontend, but the backend server is not connected to Firebase Admin SDK. Configure FIREBASE_CREDENTIALS_PATH (or FIREBASE_SERVICE_ACCOUNT_JSON) on the backend and redeploy.';
+
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
   const authActionInFlightRef = useRef(false);
 
   const ensureFrontendMatchesBackend = useCallback(async () => {
-    if (isFirebaseEnabled) return;
     try {
       const cfg = await api.getAuthConfig();
-      if (cfg?.auth_mode === 'firebase_auth') {
+      if (!isFirebaseEnabled && cfg?.auth_mode === 'firebase_auth') {
         throw new Error(MISSING_FRONTEND_FIREBASE_MSG);
       }
+      if (isFirebaseEnabled && cfg?.auth_mode && cfg.auth_mode !== 'firebase_auth') {
+        throw new Error(MISSING_BACKEND_FIREBASE_MSG);
+      }
     } catch (err) {
-      if (err?.message === MISSING_FRONTEND_FIREBASE_MSG) {
+      if (
+        err?.message === MISSING_FRONTEND_FIREBASE_MSG ||
+        err?.message === MISSING_BACKEND_FIREBASE_MSG
+      ) {
         throw err;
       }
       // If config endpoint is unreachable, let the subsequent call surface the connection error
@@ -107,6 +115,7 @@ export function AuthProvider({ children }) {
           return;
         }
         try {
+          await ensureFrontendMatchesBackend();
           const idToken = await fbUser.getIdToken();
           setToken(idToken);
           const data = await api.getMe();
@@ -127,9 +136,10 @@ export function AuthProvider({ children }) {
 
     loadLocalUser();
     return undefined;
-  }, [loadLocalUser]);
+  }, [loadLocalUser, ensureFrontendMatchesBackend]);
 
   const login = async (email, password) => {
+    await ensureFrontendMatchesBackend();
     if (isFirebaseEnabled && firebaseAuth) {
       authActionInFlightRef.current = true;
       let signedIn = false;
@@ -158,7 +168,6 @@ export function AuthProvider({ children }) {
       }
     }
 
-    await ensureFrontendMatchesBackend();
     const data = await api.login({ email, password });
     setToken(data.token);
     setUser(data.user);
@@ -166,6 +175,7 @@ export function AuthProvider({ children }) {
   };
 
   const register = async (payload) => {
+    await ensureFrontendMatchesBackend();
     if (isFirebaseEnabled && firebaseAuth) {
       authActionInFlightRef.current = true;
       let createdUser = false;
@@ -205,7 +215,6 @@ export function AuthProvider({ children }) {
       }
     }
 
-    await ensureFrontendMatchesBackend();
     const data = await api.register(payload);
     setToken(data.token);
     setUser(data.user);

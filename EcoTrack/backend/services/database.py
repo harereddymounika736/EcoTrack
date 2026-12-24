@@ -483,9 +483,26 @@ class DatabaseManager:
                 return candidate
         return resolved
 
+    def _parse_service_account_json(self, raw_json):
+        """Parse FIREBASE_SERVICE_ACCOUNT_JSON safely (handles outer quotes & escaped newlines)."""
+        cleaned = (raw_json or "").strip()
+        if len(cleaned) >= 2 and cleaned[0] == cleaned[-1] and cleaned[0] in {"'", '"'}:
+            cleaned = cleaned[1:-1].strip()
+        data = json.loads(cleaned)
+        if isinstance(data, dict) and isinstance(data.get("private_key"), str):
+            data["private_key"] = data["private_key"].replace("\\n", "\n")
+        return _validate_service_account_dict(data)
+
     def _init_store(self):
         cred_json = Config.FIREBASE_SERVICE_ACCOUNT_JSON
         cred_path = Config.FIREBASE_CREDENTIALS_PATH or os.getenv("GOOGLE_APPLICATION_CREDENTIALS", "").strip()
+
+        # Auto-detect Render's standard Secret File mount when no env var is set
+        if not cred_json and not cred_path:
+            render_secret_path = Path("/etc/secrets/firebase-service-account.json")
+            if render_secret_path.exists():
+                cred_path = str(render_secret_path)
+
         self.credentials_configured = bool(cred_json or cred_path)
 
         if cred_json or cred_path:
@@ -494,7 +511,7 @@ class DatabaseManager:
                 from firebase_admin import auth as fb_auth, credentials, firestore
 
                 if cred_json:
-                    payload = _validate_service_account_dict(json.loads(cred_json))
+                    payload = self._parse_service_account_json(cred_json)
                 else:
                     resolved = self._resolve_credentials_path(cred_path)
                     if not resolved.exists():

@@ -357,6 +357,34 @@ class TestFlaskAPIEndpoints(unittest.TestCase):
         self.assertEqual(sync_resp.get_json()["user"]["electricity_region"], "GB")
         self.assertEqual(sync_resp.get_json()["user"]["monthly_budget_kg"], 180.0)
 
+    def test_rs256_token_mismatch_returns_clear_401(self):
+        import base64
+        import json
+
+        # Build a syntactically shaped RS256 JWT (never trusted or verified!)
+        hdr = base64.urlsafe_b64encode(json.dumps({"alg": "RS256", "typ": "JWT"}).encode()).rstrip(b"=").decode()
+        body = base64.urlsafe_b64encode(json.dumps({"sub": "uid_x"}).encode()).rstrip(b"=").decode()
+        fake_rs256 = f"{hdr}.{body}.fakesig"
+
+        db_module.db_manager.auth_mode = "local_jwt_fallback"
+        db_module.db_manager.firebase_auth = None
+        resp = self.client.get("/api/auth/me", headers={"Authorization": f"Bearer {fake_rs256}"})
+        self.assertEqual(resp.status_code, 401)
+        self.assertIn("mismatch", resp.get_json()["error"].lower())
+
+    def test_service_account_json_parser_handles_quotes_and_escaped_newlines(self):
+        import json
+
+        mgr = DatabaseManager.__new__(DatabaseManager)
+        raw = "'" + json.dumps({
+            "type": "service_account",
+            "project_id": "demo-project",
+            "private_key": "line1\\nline2",
+            "client_email": "test@demo.iam.gserviceaccount.com",
+        }) + "'"
+        parsed = mgr._parse_service_account_json(raw)
+        self.assertEqual(parsed["private_key"], "line1\nline2")
+
 
 class _FakeDocSnapshot:
     def __init__(self, doc_id, data):
